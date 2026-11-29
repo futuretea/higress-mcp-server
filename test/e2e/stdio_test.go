@@ -18,24 +18,24 @@ import (
 )
 
 func TestMCPServerStdio(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
-	defer cancel()
 	t.Setenv("MCP_DISABLED_TOOLS", "higress_console_capabilities")
 	t.Setenv("MCP_ENABLED_TOOLS", "higress_list_resource")
 
-	workingDirectory, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("get test working directory: %v", err)
+	repositoryRoot := filepath.Join("..", "..")
+	binary := filepath.Join(t.TempDir(), "mcp-server.exe")
+	if output, err := runCommand(t.Context(), "go", "-C", repositoryRoot, "build", "-o", binary, "./cmd/mcp-server"); err != nil {
+		t.Fatalf("build stdio MCP server: %v\n%s", err, output)
 	}
-	repositoryRoot := filepath.Clean(filepath.Join(workingDirectory, "..", ".."))
 
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
 	server, err := client.NewStdioMCPClientWithOptions(
-		"go",
+		binary,
 		withEnvironment(withoutMCPEnvironment(os.Environ()), map[string]string{
 			"MCP_PORT":      "0",
 			"MCP_LOG_LEVEL": "disabled",
 		}),
-		[]string{"run", "./cmd/mcp-server", "mcp"},
+		[]string{"mcp"},
 		transport.WithCommandFunc(func(ctx context.Context, command string, environment []string, arguments []string) (*exec.Cmd, error) {
 			process := exec.CommandContext(ctx, command, arguments...)
 			process.Dir = repositoryRoot
